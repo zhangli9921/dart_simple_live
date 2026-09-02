@@ -994,6 +994,92 @@ void main() {
       expect(handshakeRequests, 2);
       expect(authenticatedPageRequests, 4);
     });
+
+    test('logs only safe structure for an incomplete unknown detail', () async {
+      const roomId = 'unknown-incomplete-room';
+      final page = _kuaishouUnknownDanmakuPage(roomId: roomId);
+      final captured = <String>[];
+      final previousEnableLog = CoreLog.enableLog;
+      final previousHook = CoreLog.onPrintLog;
+      final authenticatedDio = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              handler.resolve(
+                Response<String>(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: page,
+                ),
+              );
+            },
+          ),
+        );
+      roomPageInterceptor = InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (options.uri.path != '/u/$roomId') {
+            handler.next(options);
+            return;
+          }
+          handler.resolve(
+            Response<String>(
+              requestOptions: options,
+              statusCode: 200,
+              data: page,
+            ),
+          );
+        },
+      );
+      HttpClient.instance.dio.interceptors.add(roomPageInterceptor);
+      final site =
+          KuaishouSite(
+            authenticatedDioFactory: () => authenticatedDio,
+            coordinator: KuaishouRequestCoordinator(
+              minInterval: Duration.zero,
+              maxJitter: Duration.zero,
+            ),
+          )..activateAccountSession(
+            sessionKey: 'primary',
+            cookie: 'cookie=SECRET_COOKIE',
+            kww: '',
+          );
+
+      CoreLog.enableLog = true;
+      CoreLog.onPrintLog = (_, message) => captured.add(message);
+      try {
+        await expectLater(
+          KuaishouRequestTrace.run(
+            KuaishouRequestSource.multiRoom,
+            () => site.getRoomDetail(roomId: roomId),
+          ),
+          throwsA(isA<CoreError>()),
+        );
+      } finally {
+        CoreLog.enableLog = previousEnableLog;
+        CoreLog.onPrintLog = previousHook;
+      }
+
+      final summary = captured.singleWhere(
+        (message) => message.startsWith(
+          '[ks-request] incomplete endpoint=room_detail ',
+        ),
+      );
+      expect(
+        summary,
+        '[ks-request] incomplete endpoint=room_detail source=multiRoom '
+        'state=unknown playbackCount=0 hasDanmakuArgs=true '
+        'liveStreamIdPresent=false tokenPresent=true websocketCount=1 '
+        'hasConnectionInfo=false',
+      );
+      for (final secret in [
+        'SECRET_LIVE_STREAM',
+        'SECRET_TOKEN',
+        'wss://secret.example/path',
+        'SECRET_COOKIE',
+      ]) {
+        expect(captured.join('\n'), isNot(contains(secret)));
+      }
+    });
   });
 
   group('KuaishouSite HTTP 200 rate limiting', () {
@@ -1269,6 +1355,10 @@ String _kuaishouLivePage({
       ? '"playUrls":{"h264":{"adaptationSet":{"representation":[{"name":"高清","url":"https://example.com/$roomId.flv"}]}}}'
       : '"playUrls":{}';
   return '''<script>window.__INITIAL_STATE__={"liveroom":{"token":"${includeDanmakuCredentials ? 'secret-token' : ''}","websocketUrls":[${includeDanmakuCredentials ? '"wss://example.com/live"' : ''}],"playList":[{"isLiving":true,"author":{"id":"$roomId","name":"主播"},"liveStream":{"id":"stream-$roomId",$playUrls}}]}};</script>''';
+}
+
+String _kuaishouUnknownDanmakuPage({required String roomId}) {
+  return '''<script>window.__INITIAL_STATE__={"liveroom":{"liveStreamId":"SECRET_LIVE_STREAM","token":"SECRET_TOKEN","websocketUrls":["wss://secret.example/path"],"playList":[{"author":{"id":"$roomId","name":"主播"},"liveStream":{"id":"","playUrls":{}}}]}};</script>''';
 }
 
 String _kuaishouOfflinePage({required String roomId}) {

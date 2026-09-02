@@ -1544,6 +1544,23 @@ class KuaishouSite extends LiveSite {
         final isRequiredLiveMissing =
             requireLive &&
             detail?.resolvedLiveStatus == LiveStatusState.offline;
+        if (!isLiveWithoutPlayback &&
+            !isRequiredLiveMissing &&
+            detail != null) {
+          final args = detail.danmakuData;
+          final danmakuArgs = args is KuaishouDanmakuArgs ? args : null;
+          CoreLog.i(
+            '[ks-request] incomplete endpoint=room_detail '
+            'source=${source.name} '
+            'state=${detail.resolvedLiveStatus.name} '
+            'playbackCount=${extractPlayableUrls(detail.data).length} '
+            'hasDanmakuArgs=${danmakuArgs != null} '
+            'liveStreamIdPresent=${danmakuArgs?.liveStreamId.isNotEmpty ?? false} '
+            'tokenPresent=${danmakuArgs?.token.isNotEmpty ?? false} '
+            'websocketCount=${danmakuArgs?.websocketUrls.length ?? 0} '
+            'hasConnectionInfo=${danmakuArgs?.hasConnectionInfo ?? false}',
+          );
+        }
         CoreLog.i(
           '[ks-request] fail endpoint=room_detail room=$maskedRoom '
           'source=${source.name} totalMs=${stopwatch.elapsedMilliseconds} '
