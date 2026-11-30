@@ -89,5 +89,59 @@ void main() {
     expect(missingUser.secUid, isNull);
     expect(missingUser.userName, isEmpty);
     expect(missingUser.message, 'no-user');
+
+    final nonDigit = unpack(
+      ChatMessage()
+        ..content = 'non-digit'
+        ..user = (User()
+          ..idStr = 'abc123'
+          ..id = Int64(15564)),
+    );
+    expect(nonDigit.userId, '15564');
+
+    final negative = unpack(
+      ChatMessage()
+        ..content = 'negative'
+        ..user = (User()
+          ..idStr = '-123'
+          ..id = Int64(15564)),
+    );
+    expect(negative.userId, '15564');
+
+    final allZero = unpack(
+      ChatMessage()
+        ..content = 'all-zero'
+        ..user = (User()
+          ..idStr = '000'
+          ..id = Int64(15564)),
+    );
+    expect(allZero.userId, '15564');
+
+    final emptyIdStr = unpack(
+      ChatMessage()
+        ..content = 'empty-id-str'
+        ..user = (User()
+          ..idStr = ''
+          ..id = Int64(15564)),
+    );
+    expect(emptyIdStr.userId, '15564');
+
+    final noValidUid = unpack(
+      ChatMessage()
+        ..content = 'no-valid-uid'
+        ..user = (User()
+          ..idStr = '000'
+          ..id = Int64.ZERO),
+    );
+    expect(noValidUid.userId, isNull);
+
+    final neitherValid = unpack(
+      ChatMessage()
+        ..content = 'neither-valid'
+        ..user = (User()
+          ..idStr = 'abc123'
+          ..id = Int64.ZERO),
+    );
+    expect(neitherValid.userId, isNull);
   });
 }

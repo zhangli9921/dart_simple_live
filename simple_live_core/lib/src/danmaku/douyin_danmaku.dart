@@ -632,9 +632,21 @@ _DouyinChatIdentity _douyinChatIdentity(ChatMessage chatMessage) {
 
 String? _douyinSenderId(User user) {
   final idStr = _presentDouyinText(user.idStr);
-  if (idStr != null && idStr != '0') return idStr;
-  if (!user.id.isZero) return user.id.toString();
+  if (idStr != null && _isQueryableDouyinUserId(idStr)) return idStr;
+  final numericId = user.id.toString();
+  if (_isQueryableDouyinUserId(numericId)) return numericId;
   return null;
+}
+
+/// ASCII digits only, not all zeros. The original digit string is preserved.
+bool _isQueryableDouyinUserId(String value) {
+  if (value.isEmpty) return false;
+  var hasNonZero = false;
+  for (final unit in value.codeUnits) {
+    if (unit < 0x30 || unit > 0x39) return false;
+    if (unit != 0x30) hasNonZero = true;
+  }
+  return hasNonZero;
 }
 
 String? _presentDouyinText(String value) {
