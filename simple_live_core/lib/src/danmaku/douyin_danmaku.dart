@@ -33,8 +33,8 @@ class DouyinDanmakuArgs {
 
 class DouyinDanmaku implements LiveDanmaku {
   static final Set<String> _reportedUnknownEmojiTokens = <String>{};
-  DouyinDanmaku() {
-    _maybeRefreshEmoji();
+  DouyinDanmaku({bool refreshEmoji = true}) {
+    if (refreshEmoji) _maybeRefreshEmoji();
   }
 
   /// 全局只拉取一次最新表情映射（进程内）；cookie 变化（用户登录
@@ -402,6 +402,7 @@ class DouyinDanmaku implements LiveDanmaku {
         .toSet()
         .toList();
     final message = _buildChatMessageText(chatMessage, spans);
+    final identity = _douyinChatIdentity(chatMessage);
     return LiveMessage(
       type: LiveMessageType.chat,
       color: LiveMessageColor.white,
@@ -410,7 +411,10 @@ class DouyinDanmaku implements LiveDanmaku {
       //     ? LiveMessageColor.white
       //     : LiveMessageColor.numberToColor(color),
       message: message,
-      userName: chatMessage.user.nickName,
+      userName: identity.userName,
+      userId: identity.userId,
+      displayId: identity.displayId,
+      secUid: identity.secUid,
       imageUrls: imageUrls.isEmpty ? null : imageUrls,
       spans: spans.isEmpty ? null : spans,
     );
@@ -599,6 +603,56 @@ class DouyinDanmaku implements LiveDanmaku {
     onReady = null;
     webScoketUtils?.close();
   }
+}
+
+class _DouyinChatIdentity {
+  const _DouyinChatIdentity({
+    this.userName = '',
+    this.userId,
+    this.displayId,
+    this.secUid,
+  });
+
+  final String userName;
+  final String? userId;
+  final String? displayId;
+  final String? secUid;
+}
+
+_DouyinChatIdentity _douyinChatIdentity(ChatMessage chatMessage) {
+  if (!chatMessage.hasUser()) return const _DouyinChatIdentity();
+  final user = chatMessage.user;
+  return _DouyinChatIdentity(
+    userName: user.nickName,
+    userId: _douyinSenderId(user),
+    displayId: _presentDouyinText(user.displayId),
+    secUid: _presentDouyinText(user.secUid),
+  );
+}
+
+String? _douyinSenderId(User user) {
+  final idStr = _presentDouyinText(user.idStr);
+  if (idStr != null && _isQueryableDouyinUserId(idStr)) return idStr;
+  final numericId = user.id.toString();
+  if (_isQueryableDouyinUserId(numericId)) return numericId;
+  return null;
+}
+
+/// ASCII digits only, not all zeros. The original digit string is preserved.
+bool _isQueryableDouyinUserId(String value) {
+  if (value.isEmpty) return false;
+  var hasNonZero = false;
+  for (final unit in value.codeUnits) {
+    if (unit < 0x30 || unit > 0x39) return false;
+    if (unit != 0x30) hasNonZero = true;
+  }
+  return hasNonZero;
+}
+
+String? _presentDouyinText(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) return null;
+  return trimmed;
 }
 
 class _DouyinImContext {

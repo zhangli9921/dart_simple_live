@@ -40,6 +40,15 @@ class LiveMessage {
   /// 把表情插回原始位置。旧渲染端可继续只读 [message] 和 [imageUrls]。
   final List<LiveMessageSpan>? spans;
 
+  /// 平台实际返回的发送者 UID。没有有效值时为 null。
+  final String? userId;
+
+  /// 平台实际返回的抖音号。没有有效值时为 null。
+  final String? displayId;
+
+  /// 平台实际返回的 secUid。没有有效值时为 null。
+  final String? secUid;
+
   LiveMessage({
     required this.type,
     required this.userName,
@@ -48,6 +57,9 @@ class LiveMessage {
     required this.color,
     this.imageUrls,
     this.spans,
+    this.userId,
+    this.displayId,
+    this.secUid,
   });
 
   @override
@@ -60,6 +72,9 @@ class LiveMessage {
       "color": color.toString(),
       "imageUrls": imageUrls,
       "spans": spans?.map((e) => e.toJson()).toList(),
+      if (userId != null) "userId": userId,
+      if (displayId != null) "displayId": displayId,
+      if (secUid != null) "secUid": secUid,
     });
   }
 }
